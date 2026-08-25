@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="dark">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>الإخفاء والتشفير — إخفاء البيانات داخل الصور</title>
+  <meta name="description"
+    content="منصة عربية لإخفاء النصوص والملفات والروابط داخل الصور واستخراج البيانات المخفية. معالجة محلية كاملة في المتصفح." />
+  <meta property="og:title" content="الإخفاء والتشفير — HTAR" />
+  <meta property="og:description"
+    content="منصة عربية لإخفاء البيانات داخل الصور واستخراجها — معالجة محلية دون رفع الصور." />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#050d1a" />
+</head>
+
+<body>
+
+  <!-- Toast Container -->
+  <div id="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Navbar -->
+  <nav id="navbar" role="navigation" aria-label="التنقل الرئيسي"></nav>
+
+  <!-- Main Content -->
+  <main id="main-content"></main>
+
+  <!-- Footer -->
+  <footer id="app-footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <span class="logo-icon">⬡</span>
+        <span>الإخفاء والتشفير — HTAR</span>
+      </div>
+      <p class="footer-tagline">منصة إخفاء البيانات داخل الصور</p>
+      <div class="footer-links">
+        <button onclick="APP.navigate('home')">الرئيسية</button>
+        <button onclick="APP.navigate('hide')">إخفاء البيانات</button>
+        <button onclick="APP.navigate('extract')">استخراج البيانات</button>
+        <button onclick="APP.navigate('security')">الأمان والخصوصية</button>
+        <button onclick="APP.navigate('about')">حول المشروع</button>
+      </div>
+      <p class="footer-note">مشروع تعليمي وتقني يهدف إلى توضيح واستخدام تقنيات Steganography. جميع العمليات تتم محليًا
+        في متصفحك.</p>
+    </div>
+  </footer>
+
+  <!-- Scripts — order matters -->
+  <script src="steganography.js"></script>
+  <script src="crypto.js"></script>
+  <script src="app-state.js"></script>
+  <script src="app-render.js"></script>
+  <script src="app-hide.js"></script>
+  <script src="app-extract.js"></script>
+  <script src="app-logic.js"></script>
+
+  <script>
+    // Boot
+    document.addEventListener('DOMContentLoaded', () => {
+      APP.applyTheme();
+      renderAll();
+    });
+  </script>
+
+  <style>
+    /* Footer styles (inlined for simplicity) */
+    #app-footer {
+      background: var(--bg2);
+      border-top: 1px solid var(--border);
+      padding: 2.5rem 2rem;
+      text-align: center;
+    }
+
+    .footer-inner {
+      max-width: 1100px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: .75rem;
+    }
+
+    .footer-brand {
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+      font-size: 1.05rem;
+      font-weight: 700;
+    }
+
+    .footer-brand .logo-icon {
+      color: var(--accent);
+      font-size: 1.4rem;
+    }
+
+    .footer-tagline {
+      color: var(--muted);
+      font-size: .88rem;
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .25rem;
+      justify-content: center;
+    }
+
+    .footer-links button {
+      color: var(--muted);
+      font-size: .85rem;
+      padding: .3rem .75rem;
+      border-radius: var(--radius-sm);
+      transition: color .2s;
+      background: none;
+      border: none;
+      cursor: pointer;
+    }
+
+    .footer-links button:hover {
+      color: var(--accent);
+    }
+
+    .footer-note {
+      color: var(--muted);
+      font-size: .78rem;
+      max-width: 600px;
+      line-height: 1.6;
+    }
+  </style>
+</body>
+
+</html>
