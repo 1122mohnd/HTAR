@@ -1,5 +1,5 @@
 // ============================================================
-// app-extract.js — Extract Page renderer and logic (FULLY OPTIMIZED WITH PROGRESS)
+// app-extract.js — Extract Page renderer and logic (MOBILE OPTIMIZED)
 // ============================================================
 
 function renderExtractPage() {
@@ -181,7 +181,7 @@ function renderExtractedURL(p) {
     }
 }
 
-// ---- Extract Handlers ----
+// ---- Extract Handlers (OPTIMIZED FOR MOBILE) ----
 function onExtractFileInput(ev) {
     const file = ev.target.files[0];
     if (file) loadExtractImage(file);
@@ -200,10 +200,18 @@ function loadExtractImage(file) {
         APP.toast('حجم الصورة يتجاوز الحد المسموح (25 MB).', 'error');
         return;
     }
+    
+    // ✅ إظهار رسالة للمستخدم على الهواتف
+    const isMobile = isMobileDevice();
+    if (isMobile && file.size > 5 * 1024 * 1024) {
+        APP.toast('⚠ الصورة كبيرة الحجم. قد يستغرق التحليل بعض الوقت على الهواتف.', 'warning');
+    }
+    
     const reader = new FileReader();
     reader.onload = e => {
         const img = new Image();
         img.onload = () => {
+            // ✅ للاستخراج: نحافظ على الأبعاد الأصلية لعدم فقدان البيانات
             const canvas = document.createElement('canvas');
             canvas.width = img.width;
             canvas.height = img.height;
@@ -214,13 +222,18 @@ function loadExtractImage(file) {
             APP.state.extractImage = {
                 file,
                 dataURL: e.target.result,
-                imageData: imageData
+                imageData: imageData,
+                width: img.width,
+                height: img.height
             };
             APP.state.extractedPayload = null;
             renderAll();
 
+            // ✅ استخدام requestAnimationFrame + setTimeout لتجنب تجمد المتصفح
             requestAnimationFrame(() => {
-                analyzeExtractImage(APP.state.extractImage.imageData);
+                setTimeout(() => {
+                    analyzeExtractImage(APP.state.extractImage.imageData);
+                }, 100);
             });
         };
         img.src = e.target.result;
@@ -281,6 +294,7 @@ async function analyzeExtractImage(imageData) {
         return;
     }
 
+    // ✅ إظهار شريط التقدم فوراً
     const container = document.getElementById('progress-container');
     if (container) container.style.display = 'block';
 
@@ -290,53 +304,69 @@ async function analyzeExtractImage(imageData) {
     extractStartTime = Date.now();
 
     try {
-        const header = STEG.extractHeader(imageData);
+        // ✅ استخدام setTimeout لتقسيم المعالجة الثقيلة
+        await new Promise(resolve => {
+            setTimeout(async () => {
+                try {
+                    const header = STEG.extractHeader(imageData);
 
-        if (!header) {
-            APP.state.extractedPayload = { found: false };
-            renderAll();
-            APP.toast('لم يتم العثور على بيانات مخفية في هذه الصورة.', 'info');
-            return;
-        }
+                    if (!header) {
+                        APP.state.extractedPayload = { found: false };
+                        renderAll();
+                        APP.toast('لم يتم العثور على بيانات مخفية في هذه الصورة.', 'info');
+                        resolve();
+                        return;
+                    }
 
-        APP.state.extractedPayload = {
-            found: true,
-            type: header.type,
-            flags: header.flags,
-            length: header.length,
-            filename: header.filename,
-            decrypted: false,
-            rawBytes: null,
-            imageData: imageData
-        };
+                    APP.state.extractedPayload = {
+                        found: true,
+                        type: header.type,
+                        flags: header.flags,
+                        length: header.length,
+                        filename: header.filename,
+                        decrypted: false,
+                        rawBytes: null,
+                        imageData: imageData
+                    };
 
-        if (!(header.flags & STEG.FLAG_ENCRYPTED)) {
-            try {
-                // ✅ هذا هو التغيير الرئيسي - استخدام decode مع معالج التقدم
-                const result = STEG.decode(imageData, (processed, total) => {
-                    updateExtractProgress(processed, total);
-                });
+                    if (!(header.flags & STEG.FLAG_ENCRYPTED)) {
+                        try {
+                            // ✅ استخراج البيانات مع شريط التقدم
+                            const result = STEG.decode(imageData, (processed, total) => {
+                                updateExtractProgress(processed, total);
+                            });
 
-                APP.state.extractedPayload.rawBytes = result.payloadBytes;
-                APP.state.extractedPayload.decrypted = true;
-                APP.addHistory({ op: 'extract', type: header.type === STEG.TYPE_TEXT ? 'نص' : header.type === STEG.TYPE_FILE ? 'ملف' : 'رابط' });
-                APP.toast('تم استخراج البيانات بنجاح!', 'success');
-            } catch (decodeErr) {
-                console.warn('Decode error:', decodeErr);
-                APP.state.extractedPayload.found = false;
-                APP.toast('تعذر استخراج البيانات من الصورة: ' + decodeErr.message, 'error');
-            }
-        } else {
-            APP.toast('تم العثور على بيانات مشفرة. أدخل كلمة المرور.', 'info');
-        }
+                            APP.state.extractedPayload.rawBytes = result.payloadBytes;
+                            APP.state.extractedPayload.decrypted = true;
+                            APP.addHistory({ op: 'extract', type: header.type === STEG.TYPE_TEXT ? 'نص' : header.type === STEG.TYPE_FILE ? 'ملف' : 'رابط' });
+                            APP.toast('تم استخراج البيانات بنجاح!', 'success');
+                        } catch (decodeErr) {
+                            console.warn('Decode error:', decodeErr);
+                            APP.state.extractedPayload.found = false;
+                            APP.toast('تعذر استخراج البيانات من الصورة: ' + decodeErr.message, 'error');
+                        }
+                    } else {
+                        APP.toast('تم العثور على بيانات مشفرة. أدخل كلمة المرور.', 'info');
+                    }
+                    
+                    renderAll();
+                    if (!APP.state.reducedMotion) setTimeout(() => animateSuccessCheck(), 200);
+                    resolve();
+                } catch (err) {
+                    console.error('Analysis error:', err);
+                    APP.state.extractedPayload = { found: false };
+                    APP.toast('حدث خطأ أثناء تحليل الصورة: ' + err.message, 'error');
+                    renderAll();
+                    resolve();
+                }
+            }, 50);
+        });
     } catch (err) {
         console.error('Analysis error:', err);
         APP.state.extractedPayload = { found: false };
         APP.toast('حدث خطأ أثناء تحليل الصورة: ' + err.message, 'error');
+        renderAll();
     }
-
-    renderAll();
-    if (!APP.state.reducedMotion) setTimeout(() => animateSuccessCheck(), 200);
 }
 
 async function decryptAndExtract() {
@@ -364,7 +394,6 @@ async function decryptAndExtract() {
             throw new Error('NO_IMAGE_DATA');
         }
 
-        // ✅ هذا هو التغيير الرئيسي - استخدام decode مع معالج التقدم
         const result = STEG.decode(imageData, (processed, total) => {
             updateExtractProgress(processed, total);
         });
