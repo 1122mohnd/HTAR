@@ -1,5 +1,5 @@
 // ============================================================
-// app-logic.js — Event handlers, hide process, utilities (FINAL FIX)
+// app-logic.js — Event handlers, hide process, utilities (MOBILE OPTIMIZED)
 // ============================================================
 
 // ---- Utility ----
@@ -61,6 +61,11 @@ function downloadText(encoded) {
     }
 }
 
+// ---- Detect Mobile ----
+function isMobileDevice() {
+    return window.innerWidth < 768 || /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+}
+
 // ---- Drag & Drop ----
 function onDragOver(ev, zoneId) {
     ev.preventDefault();
@@ -70,7 +75,7 @@ function onDragLeave(zoneId) {
     document.getElementById(zoneId)?.classList.remove('dz-active');
 }
 
-// ---- Carrier image ----
+// ---- Carrier image (OPTIMIZED FOR MOBILE) ----
 function onDropCarrier(ev) {
     ev.preventDefault();
     onDragLeave('carrier-drop');
@@ -85,7 +90,6 @@ function onCarrierFileInput(ev) {
 }
 
 function loadCarrierImage(file) {
-    // التحقق من نوع الصورة
     const validTypes = ['image/png', 'image/webp', 'image/jpeg', 'image/jpg'];
     if (!validTypes.includes(file.type)) {
         APP.toast('نوع الصورة غير مدعوم. يرجى استخدام PNG, JPG, أو WebP.', 'error');
@@ -101,14 +105,35 @@ function loadCarrierImage(file) {
     reader.onload = e => {
         const img = new Image();
         img.onload = () => {
-            const canvas = document.createElement('canvas');
-            canvas.width = img.width;
-            canvas.height = img.height;
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(img, 0, 0);
-            const imageData = ctx.getImageData(0, 0, img.width, img.height);
+            // ✅ تحسين للهواتف: تقليل الأبعاد إذا كانت الصورة كبيرة
+            let width = img.width;
+            let height = img.height;
+            
+            const isMobile = isMobileDevice();
+            const maxDim = isMobile ? 2048 : 4096;
+            
+            // فقط للصور الكبيرة جداً نقوم بتصغيرها (للإخفاء فقط)
+            const isExtractPage = APP.state.currentPage === 'extract';
+            
+            let wasResized = false;
+            if (!isExtractPage && (width > maxDim || height > maxDim)) {
+                if (width > height) {
+                    height = Math.round((height * maxDim) / width);
+                    width = maxDim;
+                } else {
+                    width = Math.round((width * maxDim) / height);
+                    height = maxDim;
+                }
+                wasResized = true;
+            }
 
-            // التحقق من أن الصورة كبيرة بما يكفي
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            const imageData = ctx.getImageData(0, 0, width, height);
+
             const capacity = STEG.calculateCapacity(imageData);
             if (capacity < STEG.HEADER_SIZE + 10) {
                 APP.toast('الصورة صغيرة جداً. الحد الأدنى 100×100 بكسل.', 'error');
@@ -119,13 +144,17 @@ function loadCarrierImage(file) {
                 file: file,
                 dataURL: e.target.result,
                 imageData: imageData,
-                width: img.width,
-                height: img.height
+                width: width,
+                height: height,
+                originalWidth: img.width,
+                originalHeight: img.height,
+                wasResized: wasResized
             };
             
-            // تحديث الواجهة
             renderAll();
-            APP.toast('✅ تم تحميل الصورة بنجاح! السعة: ' + formatBytes(capacity), 'success');
+            const resizeMsg = wasResized ? 
+                ` (تم تصغيرها من ${img.width}×${img.height} إلى ${width}×${height} لتوفير الذاكرة)` : '';
+            APP.toast('✅ تم تحميل الصورة بنجاح! السعة: ' + formatBytes(capacity) + resizeMsg, 'success');
         };
         img.src = e.target.result;
     };
@@ -152,7 +181,6 @@ function onHiddenFileInput(ev) {
 
 function loadHiddenFile(file) {
     try {
-        // التحقق من وجود صورة حاملة أولاً
         if (!APP.state.carrierImage || !APP.state.carrierImage.imageData) {
             APP.toast('يرجى تحميل صورة حاملة أولاً.', 'warning');
             return;
@@ -215,17 +243,14 @@ function goHideStep(n) {
 function validateStep3AndNext() {
     const s = APP.state;
 
-    // التحقق من وجود صورة حاملة
     if (!s.carrierImage || !s.carrierImage.imageData) {
         APP.toast('يرجى تحميل صورة حاملة أولاً.', 'warning');
         return;
     }
 
-    // التحقق من أن الصورة تدعم الإخفاء (PNG أو WebP)
     const fileType = s.carrierImage.file.type;
     if (fileType === 'image/jpeg' || fileType === 'image/jpg') {
         APP.toast('⚠ تنبيه: صيغة JPG/JPEG قد تتسبب في تلف البيانات المخفية. يُفضل استخدام PNG.', 'warning');
-        // نستمر مع تحذير فقط
     }
 
     if (s.dataType === 'text') {
@@ -233,15 +258,12 @@ function validateStep3AndNext() {
             APP.toast('يرجى إدخال نص للإخفاء.', 'warning');
             return;
         }
-
-        // التحقق من حجم النص
         const textBytes = new TextEncoder().encode(s.hiddenText);
         const cap = STEG.calculateCapacity(s.carrierImage.imageData) - STEG.HEADER_SIZE;
         if (textBytes.length > cap) {
             APP.toast(`النص كبير جداً (${formatBytes(textBytes.length)}) يتجاوز السعة (${formatBytes(cap)}).`, 'error');
             return;
         }
-
     } else if (s.dataType === 'file') {
         if (!s.hiddenFile) {
             APP.toast('يرجى اختيار ملف للإخفاء.', 'warning');
@@ -285,12 +307,10 @@ async function startHideProcess() {
     await sleep(300);
 
     try {
-        // التحقق من وجود صورة حاملة
         if (!s.carrierImage || !s.carrierImage.imageData) {
             throw new Error('No carrier image loaded');
         }
 
-        // 1. Get raw payload bytes
         let payloadBytes;
         let filename = '';
         let type;
@@ -315,7 +335,6 @@ async function startHideProcess() {
             throw new Error('No data type selected');
         }
 
-        // 2. Encrypt if requested
         updateProcessStage(1);
         await sleep(500);
 
@@ -330,7 +349,6 @@ async function startHideProcess() {
             }
         }
 
-        // 3. Check capacity
         updateProcessStage(2);
         await sleep(300);
 
@@ -341,7 +359,6 @@ async function startHideProcess() {
             throw new Error(`CAPACITY_EXCEEDED: ${formatBytes(totalSize)} > ${formatBytes(cap)}`);
         }
 
-        // 4. Embed
         updateProcessStage(3);
         await sleep(600);
 
@@ -359,7 +376,6 @@ async function startHideProcess() {
             throw new Error('Embedding failed: ' + encodeErr.message);
         }
 
-        // 5. Export as PNG
         updateProcessStage(4);
         await sleep(400);
 
@@ -389,7 +405,6 @@ async function startHideProcess() {
 
     } catch (err) {
         console.error('Hide process error:', err);
-        console.error('Error stack:', err.stack);
 
         let msg = 'حدث خطأ غير متوقع. يرجى المحاولة مرة أخرى.';
         let details = '';
@@ -412,17 +427,9 @@ async function startHideProcess() {
         } else if (errorCode.includes('INVALID_IMAGE_DATA')) {
             msg = '⚠ بيانات الصورة غير صالحة. حاول استخدام صورة PNG.';
             details = 'نصيحة: تأكد من أن الصورة سليمة وبصيغة PNG.';
-        } else if (errorCode.includes('EMPTY_PAYLOAD')) {
-            msg = '⚠ لا توجد بيانات للإخفاء.';
-        } else if (errorCode.includes('Failed to create image blob')) {
-            msg = '⚠ فشل إنشاء الصورة الناتجة. حاول مرة أخرى.';
         } else if (errorCode.includes('DATA_OVERFLOW')) {
             msg = '⚠ تجاوزت البيانات حدود الصورة. استخدم صورة أكبر.';
             details = 'نصيحة: استخدم صورة بدقة أعلى (أكبر من 200×200 بكسل).';
-        } else if (errorCode.includes('ENCRYPTION_FAILED')) {
-            msg = '🔒 فشل التشفير. كلمة المرور غير صحيحة.';
-        } else if (errorCode.includes('NO_PAYLOAD')) {
-            msg = '⚠ لا توجد بيانات للإخفاء.';
         }
 
         if (procSection) {
@@ -431,9 +438,6 @@ async function startHideProcess() {
                 <div class="error-icon">✕</div>
                 <p style="color: var(--error); font-weight: 600; margin-bottom: 0.5rem;">${msg}</p>
                 ${details ? `<p style="color: var(--muted); font-size: 0.85rem; margin-bottom: 1rem;">${details}</p>` : ''}
-                <p style="color: var(--muted); font-size: 0.75rem; margin-bottom: 1rem; direction: ltr; text-align: left; background: var(--bg2); padding: 0.5rem; border-radius: 4px; overflow: auto; max-height: 100px;">
-                    ${errorCode}
-                </p>
                 <button class="btn-primary" onclick="goHideStep(4)">إعادة المحاولة</button>
             </div>`;
         }
