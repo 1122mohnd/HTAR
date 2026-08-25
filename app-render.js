@@ -1,7 +1,9 @@
 // ============================================================
 // app-render.js — Page renderers for each section (FIXED)
 // ============================================================
-
+function isMobileDevice() {
+    return window.innerWidth < 768 || /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+}
 function renderAll() {
     const { state } = APP;
     try {
