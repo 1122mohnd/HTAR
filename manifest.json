@@ -2,7 +2,7 @@
   "name": "الإخفاء والتشفير",
   "short_name": "HTAR",
   "description": "منصة عربية لإخفاء البيانات داخل الصور واستخراجها",
-  "start_url": "/index.html",
+  "start_url": "./",
   "display": "standalone",
   "background_color": "#050d1a",
   "theme_color": "#050d1a",
